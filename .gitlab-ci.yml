@@ -1,0 +1,28 @@
+# CI pipeline for the [command] Pure Data external.
+#
+# On every push, the external is built with pd-lib-builder on a Linux
+# amd64 runner. The resulting binary and library files are uploaded as
+# pipeline artifacts, downloadable in the GitLab web interface under
+# Build -> Pipelines.
+
+stages:
+  - build
+
+build-linux-amd64:
+  stage: build
+  tags:
+    - linux-amd64
+  image: debian:stable
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends build-essential puredata-dev
+  script:
+    - make
+  artifacts:
+    name: "command-linux-amd64-${CI_COMMIT_REF_NAME}-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      - command.pd_linux
+      - command-help.pd
+      - command-meta.pd
+      - README.md
+      - LICENSE.txt
