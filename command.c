@@ -41,14 +41,8 @@ static void drop_priority(void)
 }
 
 static const char*command_atom2string(const t_atom*ap, char*buffer, unsigned int buffersize) {
-  switch(ap->a_type) {
-  default:
-    atom_string(ap, buffer, buffersize);
-    return buffer;
-  case A_SYMBOL:
-    return strncat(buffer, atom_getsymbol(ap)->s_name, buffersize);
-  }
-  return 0;
+  atom_string(ap, buffer, buffersize);
+  return buffer;
 }
 
 typedef struct _command
