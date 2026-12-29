@@ -363,8 +363,8 @@ static void *command_new(t_symbol *s, int argc, t_atom *argv)
     x->fd_stdout_pipe[1] = -1; // write end
     x->fd_stdin_pipe[0] = -1;  // read end
     x->fd_stdin_pipe[1] = -1;  // write end
-    x->fd_stderr_pipe[0} = -1  // read end
-    x->fd_stderr_pipe[1] = -1  // write end
+    x->fd_stderr_pipe[0] = -1; // read end
+    x->fd_stderr_pipe[1] = -1; // write end
 
     x->x_binbuf = binbuf_new();
 
