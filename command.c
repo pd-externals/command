@@ -84,6 +84,16 @@ void command_cleanup(t_command* x)
     clock_unset(x->x_clock);
 }
 
+static void command_closefd(t_command *x, int fd)
+{
+    sys_rmpollfn(fd);
+    if (fd == x->fd_stdout_pipe[0])
+        x->fd_stdout_pipe[0] = -1;
+    else if (fd == x->fd_stderr_pipe[0])
+        x->fd_stderr_pipe[0] = -1;
+    close(fd);
+}
+
 // snippet from pd's x_misc.c:fudiparse_binbufout
 static void command_doit(void *z, t_binbuf *b, t_outlet *outlet)
 {
@@ -131,38 +141,24 @@ void command_read(t_command *x, int fd)
         int ret;
 
         ret = read(fd, buf,INBUFSIZE-1);
+	if (ret <= 0) {
+            if (ret < 0)
+                pd_error(x, "[%s]: pipe read error on fd %d", CLASSNAME, fd);
+            command_closefd(x, fd);
+            return;
+        }
         buf[ret] = '\0';
-
         for (i=0;i<ret;i++)
             if (buf[i] == '\n') buf[i] = ';';
         if (buf[i] == 'M') buf[i] = 'X';
-        if (ret < 0)
+        binbuf_text(bbuf, buf, strlen(buf));
+        if (fd == x->fd_stdout_pipe[0])
         {
-            pd_error(x, "[%s]: pipe read error", CLASSNAME);
-            sys_rmpollfn(fd);
-            x->fd_stdout_pipe[0] = -1;
-            close(fd);
-            return;
+            command_doit(x,bbuf,x->x_stdout);
         }
-        else if (ret == 0)
+        else if (fd == x->fd_stderr_pipe[0])
         {
-            pd_error(x, "[%s]: EOF on socket %d\n", CLASSNAME, fd);
-            sys_rmpollfn(fd);
-            x->fd_stdout_pipe[0] = -1;
-            close(fd);
-            return;
-        }
-        else
-        {
-            binbuf_text(bbuf, buf, strlen(buf));
-            if (fd == x->fd_stdout_pipe[0])
-            {
-                command_doit(x,bbuf,x->x_stdout);
-            }
-            else if (fd == x->fd_stderr_pipe[0])
-            {
-                command_doit(x,bbuf,x->x_stderr);
-            }
+            command_doit(x,bbuf,x->x_stderr);
         }
         binbuf_free(bbuf);
     }
@@ -171,6 +167,12 @@ void command_read(t_command *x, int fd)
         char buf[INBUFSIZE];
         int outc, n;
         outc = read(fd, buf,INBUFSIZE-1);
+	if (outc <= 0) {
+            if (outc < 0)
+                pd_error(x, "[%s]: pipe read error on fd %d", CLASSNAME, fd);
+            command_closefd(x, fd);
+            return;
+        }
         t_atom *outv = (t_atom *)getbytes(outc * sizeof(t_atom));
         for (n = 0; n < outc; n++)
             SETFLOAT(outv + n, (unsigned char)buf[n]);
