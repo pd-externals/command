@@ -377,13 +377,10 @@ static void *command_new(t_symbol *s, int argc, t_atom *argv)
     // check for -b flag (binary output)
     // and for -s flag (synchron mode)
     // snippet from Pd's x_net.c
-    if (argc && argv->a_type == A_FLOAT)
-    {
-        x->x_bin = 0;
-        x->x_sync = 0;
-        argc = 0;
-    }
-    else while (argc && argv->a_type == A_SYMBOL &&
+    x->x_bin = 0;
+    x->x_sync = 0;
+    argc = 0;
+    while (argc && argv->a_type == A_SYMBOL &&
         *argv->a_w.w_symbol->s_name == '-')
     {
         if (!strcmp(argv->a_w.w_symbol->s_name, "-b"))
