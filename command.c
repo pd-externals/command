@@ -136,7 +136,7 @@ void command_read(t_command *x, int fd)
     // text output mode
     if (x->x_bin == 0) {
         char buf[INBUFSIZE];
-        t_binbuf* bbuf = binbuf_new();
+        t_binbuf* bbuf;
         int i;
         int ret;
 
@@ -148,6 +148,7 @@ void command_read(t_command *x, int fd)
             return;
         }
         buf[ret] = '\0';
+        bbuf = binbuf_new();
         for (i=0;i<ret;i++)
             if (buf[i] == '\n') buf[i] = ';';
         if (buf[i] == 'M') buf[i] = 'X';
