@@ -259,71 +259,93 @@ static void command_env(t_command *x, t_symbol *var, t_symbol *val)
 static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
 {
     int i;
+    char **argv;
     (void)s; // suppress warning
 
     if (x->fd_stdout_pipe[0] != -1) {
         pd_error(x, "[%s]: old process still running", CLASSNAME);
         return;
     }
-
+    if (ac < 1) {
+        pd_error(x, "[%s]: no command given", CLASSNAME);
+        return;
+    }
     if (pipe(x->fd_stdin_pipe) == -1) {
         pd_error(x, "[%s]: unable to create stdin pipe", CLASSNAME);
+        command_cleanup(x);
         return;
     }
 
     if (pipe(x->fd_stdout_pipe) == -1) {
 	pd_error(x, "[%s]: unable to create stdout pipe", CLASSNAME);
+        command_cleanup(x);
         return;
     }
 
     if (pipe(x->fd_stderr_pipe) == -1) {
 	pd_error(x, "[%s]: unable to create stderr pipe", CLASSNAME);
+        command_cleanup(x);
         return;
     }
 
+    /* build argv in the parent: getbytes()/atom_string() are not safe to
+       call in a forked child */
+    argv = getbytes((ac + 1) * sizeof(char*));
+    for (i = 0; i < ac; i++) {
+        argv[i] = getbytes(MAXPDSTRING);
+        command_atom2string(at, argv[i], MAXPDSTRING);
+        at++;
+    }
+    argv[ac] = 0;
     sys_addpollfn(x->fd_stdout_pipe[0],command_read,x);
     sys_addpollfn(x->fd_stderr_pipe[0],command_read,x);
+
     x->pid = fork();
 
+    if (x->pid == -1) {
+        pd_error(x, "[%s]: fork failed", CLASSNAME);
+        command_cleanup(x);
+        for (i = 0; i < ac; i++)
+            freebytes(argv[i], MAXPDSTRING);
+        freebytes(argv, (ac + 1) * sizeof(char*));
+        return;
+    }
     if (x->pid == 0) {
-        char**argv = getbytes((ac + 1) * sizeof(char*));
-        /* reassign stdout */
         dup2(x->fd_stdin_pipe[0],  STDIN_FILENO);
         dup2(x->fd_stdout_pipe[1], STDOUT_FILENO);
         dup2(x->fd_stderr_pipe[1], STDERR_FILENO);
         close(x->fd_stdin_pipe[0]);
+        close(x->fd_stdin_pipe[1]);
+        close(x->fd_stdout_pipe[0]);
         close(x->fd_stdout_pipe[1]);
+        close(x->fd_stderr_pipe[0]);
         close(x->fd_stderr_pipe[1]);
 
         /* drop privileges */
         drop_priority();
         /* lose setuid priveliges */
         if (seteuid(getuid()) == -1)
-        {
-            pd_error(x, "[%s]: seteuid failed", CLASSNAME);
-            return;
-        }
-        for (i=0;i<ac;i++) {
-	    argv[i] = getbytes(MAXPDSTRING);
-	    command_atom2string(at, argv[i], MAXPDSTRING);
-	    at++;
-	}
-	argv[i] = 0;
-        if (chdir(x->path->s_name) == -1) {
-            pd_error(x, "changing directory failed");
-        }
+            _exit(126);
+        if(chdir(x->path->s_name) == -1)
+            _exit(126);
 
-	if (execvp(argv[0], argv) == -1) {
-            pd_error(x, "execution failed");
-        };
+	execvp(argv[0], argv);
 
-        for (i=0;i<ac;i++) {
-            freebytes(argv[i], MAXPDSTRING);
-        }
-        freebytes(argv, (ac+1) * sizeof(char*));
-
-	exit(errno);
+        ssize_t ignored = write(STDERR_FILENO, "[" CLASSNAME "]; cannot execute program\n",
+            sizeof("[" CLASSNAME "]; cannot execute program\n") - 1);
+        (void)ignored;
+        _exit(127);
     }
+
+    close(x->fd_stdout_pipe[1]);
+    close(x->fd_stderr_pipe[1]);
+    x->fd_stdout_pipe[1] = -1;
+    x->fd_stderr_pipe[1] = -1;
+
+    for (i = 0; i < ac; i++)
+        freebytes(argv[i], MAXPDSTRING);
+    freebytes(argv, (ac + 1) * sizeof(char*));
+
     // should we wait for command to return (blocking mode / -s) or
     // should we schedule a check for later (non-blocking mode)?
     if (x->x_sync)
