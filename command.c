@@ -216,17 +216,29 @@ static void command_send(t_command *x, t_symbol *s,int ac, t_atom *at)
     int size = 0;
     (void)s;    //suppress warning
 
+    if (ac < 1) return; /* nothing to compose */
     if (x->fd_stdin_pipe[0] == -1) return; /* nothing to send to */
 
-    for (i=0;i<ac;i++) {
-        tmp[size]=0;
-        command_atom2string(at, tmp+size, MAXPDSTRING-size);
+    for (i = 0; i < ac; i++) {
+        int len;
+        /* keep room for a separator and the terminator */
+        if (size > MAXPDSTRING - 2) {
+            pd_error(x, "[%s]: message too long, dropping tail", CLASSNAME);
+            break;
+        }
+        command_atom2string(at, tmp + size, MAXPDSTRING - size);
         at++;
-        size=strlen(tmp);
+	len = (int)strlen(tmp + size);
+	if (size + len > MAXPDSTRING - 2) {
+            pd_error(x, "[%s]: message too long, dropping tail", CLASSNAME);
+	    break;
+        }
+	size += len;
         tmp[size++] = ' ';
     }
-    tmp[size-1] = 0;
-    if (write(x->fd_stdin_pipe[1],tmp,strlen(tmp)) == -1)
+    if (size == 0) return;  /* first atom alone filled the buffer */
+    tmp[--size] = '\0';     /* strip the trailing separator */
+    if (write(x->fd_stdin_pipe[1], tmp, size) == -1)
     {
         pd_error(x, "[%s]: writing to stdin of command failed", CLASSNAME);
     }
