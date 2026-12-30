@@ -184,6 +184,13 @@ void command_read(t_command *x, int fd)
     }
 }
 
+static void command_drainfd(t_command *x, int *fd)
+{
+    while (*fd != -1
+      && poll(&(struct pollfd){ .fd = *fd, .events = POLLIN }, 1, 0) == 1)
+      command_read(x, *fd);
+}
+
 void command_check(t_command* x)
 {
     int ret;
@@ -191,12 +198,8 @@ void command_check(t_command* x)
     int retval = 0;
     ret = waitpid(x->pid,&status,WNOHANG);
     if (ret == x->pid) {
-        if(poll(&(struct pollfd){ .fd = x->fd_stdout_pipe[0], .events = POLLIN }, 1, 0)==1)  {
-            command_read(x, x->fd_stdout_pipe[0]);
-        }
-        if(poll(&(struct pollfd){ .fd = x->fd_stderr_pipe[0], .events = POLLIN }, 1, 0)==1)  {
-            command_read(x, x->fd_stderr_pipe[0]);
-        }
+        command_drainfd(x, &x->fd_stdout_pipe[0]);
+        command_drainfd(x, &x->fd_stderr_pipe[0]);
         if (WIFEXITED(status))
             retval = WEXITSTATUS(status);
         command_cleanup(x);
