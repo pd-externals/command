@@ -151,7 +151,6 @@ void command_read(t_command *x, int fd)
         bbuf = binbuf_new();
         for (i=0;i<ret;i++)
             if (buf[i] == '\n') buf[i] = ';';
-        if (buf[i] == 'M') buf[i] = 'X';
         binbuf_text(bbuf, buf, strlen(buf));
         if (fd == x->fd_stdout_pipe[0])
         {
