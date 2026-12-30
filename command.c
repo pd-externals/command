@@ -385,7 +385,7 @@ void command_free(t_command* x)
 {
     if (x->fd_stdout_pipe[0] != -1)
     {
-        if (kill(x->pid, SIGINT) < -1)
+        if (kill(x->pid, SIGINT) < 0)
         {
             pd_error(x, "[%s]: killing command failed", CLASSNAME);
         }
@@ -397,7 +397,7 @@ void command_free(t_command* x)
 void command_kill(t_command *x)
 {
     if (x->fd_stdin_pipe[0] == -1) return;
-    if (kill(x->pid, SIGINT) < -1)
+    if (kill(x->pid, SIGINT) < 0)
     {
         pd_error(x, "[%s]: killing command failed", CLASSNAME);
     }
