@@ -328,15 +328,27 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
     // should we schedule a check for later (non-blocking mode)?
     if (x->x_sync)
     {
-        int status;
+        int status = 0;
         int retval = -1;
-        waitpid(x->pid, &status, 0);
-        if(poll(&(struct pollfd){ .fd = x->fd_stdout_pipe[0], .events = POLLIN }, 1, 0)==1)  {
-            command_read(x, x->fd_stdout_pipe[0]);
+	/* wait for the child to exit, but keep draining its output */
+        for (;;) {
+            struct pollfd pfd[2];
+            if (waitpid(x->pid, &status, WNOHANG) == x->pid)
+                break;
+            pfd[0].fd = x->fd_stdout_pipe[0];
+            pfd[0].events = POLLIN;
+            pfd[1].fd = x->fd_stderr_pipe[0];
+            pfd[1].events = POLLIN;
+            if (poll(pfd, 2, 10) > 0) {
+                if (pfd[0].revents & POLLIN)
+                    command_read(x, pfd[0].fd);
+                if (pfd[1].revents & POLLIN)
+                    command_read(x, pfd[1].fd);
+            }
         }
-        if(poll(&(struct pollfd){ .fd = x->fd_stderr_pipe[0], .events = POLLIN }, 1, 0)==1)  {
-            command_read(x, x->fd_stderr_pipe[0]);
-        }
+        /* the child is gone: drain and EOF both pipes */
+        command_drainfd(x, &x->fd_stdout_pipe[0]);
+        command_drainfd(x, &x->fd_stderr_pipe[0]);
         if (WIFEXITED(status))
             retval = WEXITSTATUS(status);
         command_cleanup(x);
