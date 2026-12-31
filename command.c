@@ -90,11 +90,14 @@ void command_cleanup(t_command* x)
 
 static void command_closefd(t_command *x, int fd)
 {
-    sys_rmpollfn(fd);
     if (fd == x->fd_stdout_pipe[0])
         x->fd_stdout_pipe[0] = -1;
     else if (fd == x->fd_stderr_pipe[0])
         x->fd_stderr_pipe[0] = -1;
+    else
+        return;
+    /* now we're sure it's our own fd */
+    sys_rmpollfn(fd);
     close(fd);
 }
 
