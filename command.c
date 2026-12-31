@@ -70,12 +70,12 @@ void command_cleanup(t_command* x)
     sys_rmpollfn(x->fd_stdout_pipe[0]);
     sys_rmpollfn(x->fd_stderr_pipe[0]);
 
-    if (x->fd_stdout_pipe[0]>0) close(x->fd_stdout_pipe[0]);
-    if (x->fd_stdout_pipe[1]>0) close(x->fd_stdout_pipe[1]);
-    if (x->fd_stdin_pipe[0]>0) close(x->fd_stdin_pipe[0]);
-    if (x->fd_stdin_pipe[1]>0) close(x->fd_stdin_pipe[1]);
-    if (x->fd_stderr_pipe[0]>0) close(x->fd_stderr_pipe[0]);
-    if (x->fd_stderr_pipe[1]>0) close(x->fd_stderr_pipe[1]);
+    if (x->fd_stdout_pipe[0] >= 0) close(x->fd_stdout_pipe[0]);
+    if (x->fd_stdout_pipe[1] >= 0) close(x->fd_stdout_pipe[1]);
+    if (x->fd_stdin_pipe[0]  >= 0) close(x->fd_stdin_pipe[0]);
+    if (x->fd_stdin_pipe[1]  >= 0) close(x->fd_stdin_pipe[1]);
+    if (x->fd_stderr_pipe[0] >= 0) close(x->fd_stderr_pipe[0]);
+    if (x->fd_stderr_pipe[1] >= 0) close(x->fd_stderr_pipe[1]);
 
     x->fd_stdout_pipe[0] = -1;
     x->fd_stdout_pipe[1] = -1;
