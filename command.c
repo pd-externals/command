@@ -12,6 +12,7 @@ Authors:
 #include <m_pd.h>
 
 #include <errno.h>
+#include <time.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +26,7 @@ Authors:
 #define CLASSNAME "command"
 #define LIBVERSION "0.5"
 #define INBUFSIZE 65536
+#define FREE_KILL_TIMEOUT_MS 500
 
 void sys_rmpollfn(int fd);
 void sys_addpollfn(int fd, void* fn, void *ptr);
@@ -81,6 +83,8 @@ void command_cleanup(t_command* x)
     x->fd_stdin_pipe[1] = -1;
     x->fd_stderr_pipe[0] = -1;
     x->fd_stderr_pipe[1] = -1;
+
+    x->pid = -1;
     clock_unset(x->x_clock);
 }
 
@@ -262,7 +266,7 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
     char **argv;
     (void)s; // suppress warning
 
-    if (x->fd_stdout_pipe[0] != -1) {
+    if (x->pid != -1) {
         pd_error(x, "[%s]: old process still running", CLASSNAME);
         return;
     }
@@ -383,20 +387,36 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
 
 void command_free(t_command* x)
 {
-    if (x->fd_stdout_pipe[0] != -1)
-    {
-        if (kill(x->pid, SIGINT) == -1)
-        {
-            pd_error(x, "[%s]: killing command failed", CLASSNAME);
+    int status;
+    int i;
+    int reaped;
+
+    if (x->pid != -1) {
+        reaped = (waitpid(x->pid, &status, WNOHANG) == x->pid);
+        if (!reaped) {
+            if (kill(x->pid, SIGINT) == -1)
+                pd_error(x, "[%s]: killing command failed", CLASSNAME);
+            for (i = 0; i < FREE_KILL_TIMEOUT_MS / 10; i++) {
+                if (waitpid(x->pid, &status, WNOHANG) == x->pid) {
+                    reaped = 1;
+                    break;
+                }
+                nanosleep(&(struct timespec){ .tv_nsec = 10 * 1000000 }, NULL);
+            }
+            if (!reaped) {
+                kill(x->pid, SIGKILL);
+                while (waitpid(x->pid, &status, 0) == -1 && errno == EINTR)
+                    ;
+            }
         }
-        command_cleanup(x);
     }
+    command_cleanup(x);
     binbuf_free(x->x_binbuf);
 }
 
 void command_kill(t_command *x)
 {
-    if (x->fd_stdin_pipe[0] == -1) return;
+    if (x->pid == -1) return;
     if (kill(x->pid, SIGINT) == -1)
     {
         pd_error(x, "[%s]: killing command failed", CLASSNAME);
@@ -415,6 +435,7 @@ static void *command_new(t_symbol *s, int argc, t_atom *argv)
     x->fd_stderr_pipe[0] = -1; // read end
     x->fd_stderr_pipe[1] = -1; // write end
 
+    x->pid = -1;
     x->x_binbuf = binbuf_new();
 
     x->x_done = outlet_new(&x->x_obj, &s_float);
