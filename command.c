@@ -396,6 +396,7 @@ void command_free(t_command* x)
         if (!reaped) {
             if (kill(x->pid, SIGINT) == -1)
                 pd_error(x, "[%s]: killing command failed", CLASSNAME);
+            /* this blocks Pd for the benefit of a clean cleanup */
             for (i = 0; i < FREE_KILL_TIMEOUT_MS / 10; i++) {
                 if (waitpid(x->pid, &status, WNOHANG) == x->pid) {
                     reaped = 1;
