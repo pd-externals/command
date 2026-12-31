@@ -332,7 +332,7 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
 	execvp(argv[0], argv);
 
         ssize_t ignored = write(STDERR_FILENO, "[" CLASSNAME "]: cannot execute program\n",
-            sizeof("[" CLASSNAME "]; cannot execute program\n") - 1);
+            sizeof("[" CLASSNAME "]: cannot execute program\n") - 1);
         (void)ignored;
         _exit(127);
     }
