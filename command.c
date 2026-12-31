@@ -336,6 +336,10 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
         if(chdir(x->path->s_name) == -1)
             _exit(126);
 
+        /* restore disposition for signals that Pd ignores */
+        signal(SIGPIPE, SIG_DFL);
+        signal(SIGFPE, SIG_DFL);
+        signal(SIGALRM, SIG_DFL);
 	execvp(argv[0], argv);
 
         ssize_t ignored = write(STDERR_FILENO, "[" CLASSNAME "]: cannot execute program\n",
