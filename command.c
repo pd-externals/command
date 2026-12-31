@@ -12,16 +12,17 @@ Authors:
 #include <m_pd.h>
 
 #include <errno.h>
-#include <time.h>
-#include <unistd.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <sched.h>
+#include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdio.h>
-#include <poll.h>
 #include <sys/types.h>
 #include <sys/wait.h>
-#include <signal.h>
-#include <sched.h>
+#include <time.h>
+#include <unistd.h>
 
 #define CLASSNAME "command"
 #define LIBVERSION "0.5"
@@ -227,6 +228,8 @@ static void command_send(t_command *x, t_symbol *s,int ac, t_atom *at)
 
     if (ac < 1) return; /* nothing to compose */
     if (x->fd_stdin_pipe[0] == -1) return; /* nothing to send to */
+    fcntl(x->fd_stdin_pipe[1], F_GETFL,
+        fnctl(x->fd_stdin_pipe[1], F_GETFL) | O_NONBLOCK);
 
     for (i = 0; i < ac; i++) {
         int len;
@@ -247,9 +250,11 @@ static void command_send(t_command *x, t_symbol *s,int ac, t_atom *at)
     }
     if (size == 0) return;  /* first atom alone filled the buffer */
     tmp[--size] = '\0';     /* strip the trailing separator */
-    if (write(x->fd_stdin_pipe[1], tmp, size) == -1)
-    {
-        pd_error(x, "[%s]: writing to stdin of command failed", CLASSNAME);
+    if (write(x->fd_stdin_pipe[1], tmp, size) == -1) {
+        if (errno == EAGAIN)
+            pd_error(x, "[%s]: command is not reading stdin (pipe full)", CLASSNAME);
+        else
+            pd_error(x, "[%s]: writing to stdin of command failed", CLASSNAME);
     }
 }
 
