@@ -172,7 +172,7 @@ static void linebuf_free(t_linebuf *lb)
 
 static int linebuf_grow(t_linebuf *lb)
 {
-    int newsize =lb->size * 2;
+    int newsize = lb->size * 2;
     if (newsize > LINEBUF_MAXSIZE) newsize = LINEBUF_MAXSIZE;
     if (newsize == lb->size) return 0;
     lb->buf = resizebytes(lb->buf, lb->size, newsize);
@@ -194,7 +194,6 @@ static void command_emitline(t_command *x, t_linebuf *lb, t_outlet *outlet)
     binbuf_free(bbuf);
     lb->len = 0;
 }
-
 
 void command_read(t_command *x, int fd)
 {
@@ -228,7 +227,7 @@ void command_read(t_command *x, int fd)
             if (lb->len + 1 >= lb->size && !linebuf_grow(lb))
                 command_emitline(x, lb, outlet);
             lb->buf[lb->len++] = buf[i];
-            if (buf[i] == '\n' || lb->len >= LINEBUF_MAXSIZE)
+            if (buf[i] == '\n')
                 command_emitline(x, lb, outlet);
         }
     }
