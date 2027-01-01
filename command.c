@@ -22,7 +22,7 @@ Authors:
 #include <unistd.h>
 
 #define CLASSNAME "command"
-#define LIBVERSION "0.5"
+#define LIBVERSION "0.6"
 #define INBUFSIZE 65536
 #define FREE_KILL_TIMEOUT_MS 500
 #define LINEBUF_INITSIZE 4096
