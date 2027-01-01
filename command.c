@@ -210,7 +210,8 @@ void command_read(t_command *x, int fd)
         } else return;
 
         ret = read(fd, buf, INBUFSIZE - 1);
-	if (ret <= 0) {
+        if (ret < 0 && errno == EINTR) return;
+        if (ret <= 0) {
             if (ret < 0)
                 pd_error(x, "[%s]: pipe read error on fd %d", CLASSNAME, fd);
             else if (lb->len > 0)
@@ -232,7 +233,8 @@ void command_read(t_command *x, int fd)
         char buf[INBUFSIZE];
         int outc, n;
         outc = read(fd, buf,INBUFSIZE-1);
-	if (outc <= 0) {
+        if (outc < 0 && errno == EINTR) return;
+        if (outc <= 0) {
             if (outc < 0)
                 pd_error(x, "[%s]: pipe read error on fd %d", CLASSNAME, fd);
             command_closefd(x, fd);
@@ -295,12 +297,12 @@ static void command_send(t_command *x, t_symbol *s,int ac, t_atom *at)
         }
         command_atom2string(at, tmp + size, MAXPDSTRING - size);
         at++;
-	len = (int)strlen(tmp + size);
-	if (size + len > MAXPDSTRING - 2) {
+        len = (int)strlen(tmp + size);
+        if (size + len > MAXPDSTRING - 2) {
             pd_error(x, "[%s]: message too long, dropping tail", CLASSNAME);
-	    break;
+            break;
         }
-	size += len;
+        size += len;
         tmp[size++] = ' ';
     }
     if (size == 0) return;  /* first atom alone filled the buffer */
@@ -351,14 +353,14 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
 
     /* create stdout */
     if (pipe(x->fd_stdout_pipe) == -1) {
-	pd_error(x, "[%s]: unable to create stdout pipe", CLASSNAME);
+        pd_error(x, "[%s]: unable to create stdout pipe", CLASSNAME);
         command_cleanup(x);
         return;
     }
 
     /* create stderr */
     if (pipe(x->fd_stderr_pipe) == -1) {
-	pd_error(x, "[%s]: unable to create stderr pipe", CLASSNAME);
+        pd_error(x, "[%s]: unable to create stderr pipe", CLASSNAME);
         command_cleanup(x);
         return;
     }
@@ -433,7 +435,7 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
     {
         int status = 0;
         int retval = -1;
-	/* wait for the child to exit, but keep draining its output */
+        /* wait for the child to exit, but keep draining its output */
         for (;;) {
             struct pollfd pfd[2];
             if (waitpid(x->pid, &status, WNOHANG) == x->pid)
