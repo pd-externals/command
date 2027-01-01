@@ -28,6 +28,8 @@ Authors:
 #define LIBVERSION "0.5"
 #define INBUFSIZE 65536
 #define FREE_KILL_TIMEOUT_MS 500
+#define LINEBUF_INITSIZE 4096
+#define LINEBUF_MAXSIZE 65536
 
 void sys_rmpollfn(int fd);
 void sys_addpollfn(int fd, void* fn, void *ptr);
@@ -48,6 +50,13 @@ static const char*command_atom2string(const t_atom*ap, char*buffer, unsigned int
   return buffer;
 }
 
+typedef struct _linebuf
+{
+    char *buf;
+    int size;
+    int len;
+} t_linebuf;
+
 typedef struct _command
 {
     t_object x_obj;
@@ -64,6 +73,8 @@ typedef struct _command
     t_outlet* x_stderr;
     t_clock* x_clock;
     t_symbol *path;
+    t_linebuf x_lb_out;
+    t_linebuf x_lb_err;
 } t_command;
 
 void command_cleanup(t_command* x)
@@ -87,6 +98,9 @@ void command_cleanup(t_command* x)
 
     x->pid = -1;
     clock_unset(x->x_clock);
+
+    x->x_lb_out.len = 0;
+    x->x_lb_err.len = 0;
 }
 
 static void command_closefd(t_command *x, int fd)
@@ -139,36 +153,84 @@ static void command_doit(void *z, t_binbuf *b, t_outlet *outlet)
     }
 }
 
+/* helpers for command_read() for buffered text output */
+static void linebuf_init(t_linebuf *lb)
+{
+    lb->size = LINEBUF_INITSIZE;
+    lb->len = 0;
+    lb->buf = getbytes(lb->size);
+}
+
+static void linebuf_free(t_linebuf *lb)
+{
+    if (lb->buf)
+        freebytes(lb->buf, lb->size);
+    lb->buf = 0;
+    lb->size = 0;
+    lb->len = 0;
+}
+
+static int linebuf_grow(t_linebuf *lb)
+{
+    int newsize =lb->size * 2;
+    if (newsize > LINEBUF_MAXSIZE) newsize = LINEBUF_MAXSIZE;
+    if (newsize == lb->size) return 0;
+    lb->buf = resizebytes(lb->buf, lb->size, newsize);
+    lb->size = newsize;
+    return 1;
+}
+
+static void command_emitline(t_command *x, t_linebuf *lb, t_outlet *outlet)
+{
+    t_binbuf *bbuf;
+    int i;
+    for (i = 0; i < lb->len; i++)
+        if (lb->buf[i] == '\0' || lb->buf[i] == '\r')
+            lb->buf[i] = ' ';
+    lb->buf[lb->len] = ';';
+    bbuf = binbuf_new();
+    binbuf_text(bbuf, lb->buf, lb->len + 1);
+    command_doit(x, bbuf, outlet);
+    binbuf_free(bbuf);
+    lb->len = 0;
+}
+
+
 void command_read(t_command *x, int fd)
 {
     // text output mode
     if (x->x_bin == 0) {
         char buf[INBUFSIZE];
-        t_binbuf* bbuf;
+        t_linebuf *lb;
+        t_outlet *outlet;
         int i;
         int ret;
 
-        ret = read(fd, buf,INBUFSIZE-1);
+        if (fd == x->fd_stdout_pipe[0]) {
+            lb = &x->x_lb_out;
+            outlet = x->x_stdout;
+        } else if (fd == x->fd_stderr_pipe[0]) {
+            lb = &x->x_lb_err;
+            outlet = x->x_stderr;
+        } else return;
+
+        ret = read(fd, buf, INBUFSIZE - 1);
 	if (ret <= 0) {
             if (ret < 0)
                 pd_error(x, "[%s]: pipe read error on fd %d", CLASSNAME, fd);
+            else if (lb->len > 0)
+                command_emitline(x, lb, outlet);
             command_closefd(x, fd);
             return;
         }
-        buf[ret] = '\0';
-        bbuf = binbuf_new();
-        for (i=0;i<ret;i++)
-            if (buf[i] == '\n') buf[i] = ';';
-        binbuf_text(bbuf, buf, strlen(buf));
-        if (fd == x->fd_stdout_pipe[0])
-        {
-            command_doit(x,bbuf,x->x_stdout);
+
+        for (i = 0; i < ret; i++) {
+            if (lb->len + 1 >= lb->size && !linebuf_grow(lb))
+                command_emitline(x, lb, outlet);
+            lb->buf[lb->len++] = buf[i];
+            if (buf[i] == '\n' || lb->len >= LINEBUF_MAXSIZE)
+                command_emitline(x, lb, outlet);
         }
-        else if (fd == x->fd_stderr_pipe[0])
-        {
-            command_doit(x,bbuf,x->x_stderr);
-        }
-        binbuf_free(bbuf);
     }
     // binary output mode
     else {
@@ -229,7 +291,7 @@ static void command_send(t_command *x, t_symbol *s,int ac, t_atom *at)
     if (ac < 1) return; /* nothing to compose */
     if (x->fd_stdin_pipe[0] == -1) return; /* nothing to send to */
     fcntl(x->fd_stdin_pipe[1], F_GETFL,
-        fnctl(x->fd_stdin_pipe[1], F_GETFL) | O_NONBLOCK);
+        fcntl(x->fd_stdin_pipe[1], F_GETFL) | O_NONBLOCK);
 
     for (i = 0; i < ac; i++) {
         int len;
@@ -423,6 +485,8 @@ void command_free(t_command* x)
             }
         }
     }
+    linebuf_free(&x->x_lb_out);
+    linebuf_free(&x->x_lb_err);
     command_cleanup(x);
     binbuf_free(x->x_binbuf);
 }
@@ -456,6 +520,8 @@ static void *command_new(t_symbol *s, int argc, t_atom *argv)
     x->x_stderr = outlet_new(&x->x_obj, 0);
     x->x_clock = clock_new(x, (t_method) command_check);
     x->path = canvas_getdir(canvas_getcurrent());
+    linebuf_init(&x->x_lb_out);
+    linebuf_init(&x->x_lb_err);
 
     // check for -b flag (binary output)
     // and for -s flag (synchron mode)
