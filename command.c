@@ -57,7 +57,6 @@ typedef struct _linebuf
 typedef struct _command
 {
     t_object x_obj;
-    void* x_binbuf;
     int fd_stdout_pipe[2];
     int fd_stdin_pipe[2];
     int fd_stderr_pipe[2];
@@ -490,7 +489,6 @@ void command_free(t_command* x)
     linebuf_free(&x->x_lb_out);
     linebuf_free(&x->x_lb_err);
     command_cleanup(x);
-    binbuf_free(x->x_binbuf);
 }
 
 void command_kill(t_command *x)
@@ -515,7 +513,6 @@ static void *command_new(t_symbol *s, int argc, t_atom *argv)
     x->fd_stderr_pipe[1] = -1; // write end
 
     x->pid = -1;
-    x->x_binbuf = binbuf_new();
 
     x->x_done = outlet_new(&x->x_obj, &s_float);
     x->x_stdout = outlet_new(&x->x_obj, 0);
