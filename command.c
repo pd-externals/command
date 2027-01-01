@@ -290,8 +290,6 @@ static void command_send(t_command *x, t_symbol *s,int ac, t_atom *at)
 
     if (ac < 1) return; /* nothing to compose */
     if (x->fd_stdin_pipe[0] == -1) return; /* nothing to send to */
-    fcntl(x->fd_stdin_pipe[1], F_GETFL,
-        fcntl(x->fd_stdin_pipe[1], F_GETFL) | O_NONBLOCK);
 
     for (i = 0; i < ac; i++) {
         int len;
@@ -344,18 +342,26 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
         pd_error(x, "[%s]: no command given", CLASSNAME);
         return;
     }
+
+    /* create stdin */
     if (pipe(x->fd_stdin_pipe) == -1) {
         pd_error(x, "[%s]: unable to create stdin pipe", CLASSNAME);
         command_cleanup(x);
         return;
     }
+    /* make stdin non-blocking */
+    if (fcntl(x->fd_stdin_pipe[1], F_GETFL,
+        fcntl(x->fd_stdin_pipe[1], F_GETFL) | O_NONBLOCK) == -1)
+        pd_error(x, "[%s]: cannot set stdin pipe non-blocking", CLASSNAME);
 
+    /* create stdout */
     if (pipe(x->fd_stdout_pipe) == -1) {
 	pd_error(x, "[%s]: unable to create stdout pipe", CLASSNAME);
         command_cleanup(x);
         return;
     }
 
+    /* create stderr */
     if (pipe(x->fd_stderr_pipe) == -1) {
 	pd_error(x, "[%s]: unable to create stderr pipe", CLASSNAME);
         command_cleanup(x);
