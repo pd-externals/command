@@ -286,7 +286,7 @@ static void command_send(t_command *x, t_symbol *s,int ac, t_atom *at)
     (void)s;    //suppress warning
 
     if (ac < 1) return; /* nothing to compose */
-    if (x->fd_stdin_pipe[0] == -1) return; /* nothing to send to */
+    if (x->fd_stdin_pipe[1] == -1) return; /* nothing to send to */
 
     for (i = 0; i < ac; i++) {
         int len;
