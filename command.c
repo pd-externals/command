@@ -401,14 +401,14 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
         /* lose setuid priveliges */
         if (seteuid(getuid()) == -1)
             _exit(126);
-        if(chdir(x->path->s_name) == -1)
+        if (chdir(x->path->s_name) == -1)
             _exit(126);
 
         /* restore disposition for signals that Pd ignores */
         signal(SIGPIPE, SIG_DFL);
         signal(SIGFPE, SIG_DFL);
         signal(SIGALRM, SIG_DFL);
-	execvp(argv[0], argv);
+        execvp(argv[0], argv);
 
         ssize_t ignored = write(STDERR_FILENO, "[" CLASSNAME "]: cannot execute program\n",
             sizeof("[" CLASSNAME "]: cannot execute program\n") - 1);
