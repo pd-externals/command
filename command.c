@@ -349,7 +349,7 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
         return;
     }
     /* make stdin non-blocking */
-    if (fcntl(x->fd_stdin_pipe[1], F_GETFL,
+    if (fcntl(x->fd_stdin_pipe[1], F_SETFL,
         fcntl(x->fd_stdin_pipe[1], F_GETFL) | O_NONBLOCK) == -1)
         pd_error(x, "[%s]: cannot set stdin pipe non-blocking", CLASSNAME);
 
