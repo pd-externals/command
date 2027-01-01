@@ -491,6 +491,7 @@ void command_free(t_command* x)
     linebuf_free(&x->x_lb_out);
     linebuf_free(&x->x_lb_err);
     command_cleanup(x);
+    clock_free(x->x_clock);
 }
 
 void command_kill(t_command *x)
