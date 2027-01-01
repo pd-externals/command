@@ -42,9 +42,16 @@ static void drop_priority(void)
 #endif
 }
 
-static const char*command_atom2string(const t_atom*ap, char*buffer, unsigned int buffersize) {
-  atom_string(ap, buffer, buffersize);
-  return buffer;
+static const char* command_atom2string(const t_atom*ap, char*buffer, unsigned int buffersize) {
+    if (ap->a_type == A_SYMBOL) {
+        /* use the raw symbol name: atom_string() backslash-escapes spaces,
+           dollars etc., which must not leak into argv or the child's stdin */
+        strncpy(buffer, ap->a_w.w_symbol->s_name, buffersize - 1);
+        buffer[buffersize - 1] = '\0';
+    } else {
+        atom_string(ap, buffer, buffersize);
+    }
+    return buffer;
 }
 
 typedef struct _linebuf
