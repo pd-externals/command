@@ -378,8 +378,6 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
     sys_addpollfn(x->fd_stderr_pipe[0],command_read,x);
 
     x->pid = fork();
-    close(x->fd_stdin_pipe[0]);
-    x->fd_stdin_pipe[0] = -1;
 
     if (x->pid == -1) {
         pd_error(x, "[%s]: fork failed", CLASSNAME);
@@ -420,8 +418,10 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
         _exit(127);
     }
 
+    close(x->fd_stdin_pipe[0]);
     close(x->fd_stdout_pipe[1]);
     close(x->fd_stderr_pipe[1]);
+    x->fd_stdin_pipe[0] = -1;
     x->fd_stdout_pipe[1] = -1;
     x->fd_stderr_pipe[1] = -1;
 
