@@ -7,8 +7,6 @@ Authors:
 /* this doesn't run on Windows (yet?) */
 #ifndef _WIN32
 
-#define _GNU_SOURCE
-
 #include <m_pd.h>
 
 #include <errno.h>
@@ -16,7 +14,6 @@ Authors:
 #include <poll.h>
 #include <sched.h>
 #include <signal.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
