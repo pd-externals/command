@@ -527,6 +527,7 @@ static int command_signalnumber(const char *name)
 
 void command_kill(t_command *x, t_symbol *s, int ac, t_atom *at)
 {
+    (void)s;
     int sig = SIGTERM;
     if (x->pid == -1) return;
     if (ac > 0) {
