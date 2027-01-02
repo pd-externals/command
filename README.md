@@ -14,7 +14,7 @@ shell scripts that can be executed with [command].
 ## Features
 
   * runs asynchronously (without blocking Pd)
-  * `kill` method for sending SIGINT to currently running command.
+  * `kill` method for signalling the currently running command.
   * `send` method for sending data to STDIN of currently running command.
   * `env` method for setting environment variables.
   * separate outlet for STDERR of command.
@@ -37,7 +37,7 @@ shell scripts that can be executed with [command].
 2005 - 2010 Hans-Christoph Steiner <hans@eds.org>  
 2008 - 2022 IOhannes m zmölnig <zmoelnig@iem.at>  
 2019        jyg <jyg@gumo.fr>  
-2021 - 2022 Roman Haefeli <reduzent@gmail.com>  
+2021 - 2027 Roman Haefeli <reduzent@gmail.com>  
 
 ## License
 
