@@ -269,13 +269,15 @@ void command_check(t_command* x)
 {
     int ret;
     int status;
-    int retval = 0;
+    int retval = -1;
     ret = waitpid(x->pid,&status,WNOHANG);
     if (ret == x->pid) {
         command_drainfd(x, &x->fd_stdout_pipe[0]);
         command_drainfd(x, &x->fd_stderr_pipe[0]);
         if (WIFEXITED(status))
             retval = WEXITSTATUS(status);
+        else if (WIFSIGNALED(status))
+            retval = 128 + WTERMSIG(status);
         command_cleanup(x);
         outlet_float(x->x_done, retval);
     }
@@ -463,6 +465,8 @@ static void command_exec(t_command *x, t_symbol *s, int ac, t_atom *at)
         command_drainfd(x, &x->fd_stderr_pipe[0]);
         if (WIFEXITED(status))
             retval = WEXITSTATUS(status);
+        else if (WIFSIGNALED(status))
+            retval = 128 + WTERMSIG(status);
         command_cleanup(x);
         outlet_float(x->x_done, retval);
     } else {
@@ -506,7 +510,7 @@ void command_free(t_command* x)
 void command_kill(t_command *x)
 {
     if (x->pid == -1) return;
-    if (kill(x->pid, SIGINT) == -1)
+    if (kill(x->pid, SIGTERM) == -1)
     {
         pd_error(x, "[%s]: killing command failed", CLASSNAME);
     }
