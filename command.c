@@ -586,15 +586,12 @@ static void *command_new(t_symbol *s, int argc, t_atom *argv)
             else if (!strcmp(argv[i].a_w.w_symbol->s_name, "-s"))
                 x->x_sync = 1;
             else {
-                pd_error(x, "[%s]: unknown flag", CLASSNAME);
-                postatom(1, argv + i);
-                endpost();
+                pd_error(x, "[%s]: unknown flag: %s", CLASSNAME,
+                    argv[i].a_w.w_symbol->s_name);
             }
         } else {
-            pd_error(x, "[%s]: extra arguments ignored", CLASSNAME);
-            postatom(argc - 1, argv + i);
-            endpost();
-            break;
+            pd_error(x, "[%s]: extra arguments ignored: %s", CLASSNAME,
+                argv[i].a_w.w_symbol->s_name);
         }
     }
     return (x);
