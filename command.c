@@ -507,10 +507,43 @@ void command_free(t_command* x)
     clock_free(x->x_clock);
 }
 
-void command_kill(t_command *x)
+static int command_signalnumber(const char *name)
 {
+    static const struct {
+        const char *name;
+        int sig;
+    } signames[] = {
+        { "HUP",  SIGHUP  }, { "INT",  SIGINT  }, { "QUIT", SIGQUIT },
+        { "TERM", SIGTERM }, { "KILL", SIGKILL }, { "USR1", SIGUSR1 },
+        { "USR2", SIGUSR2 },
+    };
+    if (!strncasecmp(name, "SIG", 3))
+        name += 3;
+    for (int i = 0; i < (int)(sizeof(signames) / sizeof(*signames)); i++)
+        if (!strcasecmp(name, signames[i].name))
+            return signames[i].sig;
+    return -1;
+}
+
+void command_kill(t_command *x, t_symbol *s, int ac, t_atom *at)
+{
+    int sig = SIGTERM;
     if (x->pid == -1) return;
-    if (kill(x->pid, SIGTERM) == -1)
+    if (ac > 0) {
+        if (at[0].a_type == A_FLOAT)
+            sig = (int)at[0].a_w.w_float;
+        else if (at[0].a_type == A_SYMBOL)
+            sig = command_signalnumber(at[0].a_w.w_symbol->s_name);
+        else {
+            pd_error(x, "[%s]: 'kill' arg must be either a symbol or float", CLASSNAME);
+            return;
+        }
+        if (sig < 0 || sig > 31) {
+            pd_error(x, "[%s] unkown signal", CLASSNAME);
+            return;
+        }
+    }
+    if (kill(x->pid, sig) == -1)
     {
         pd_error(x, "[%s]: killing command failed", CLASSNAME);
     }
@@ -578,7 +611,8 @@ void command_setup(void)
         A_SYMBOL, A_SYMBOL, 0);
     class_addmethod(command_class, (t_method)command_exec, gensym("exec"),
         A_GIMME, 0);
-    class_addmethod(command_class, (t_method)command_kill, gensym("kill"), 0);
+    class_addmethod(command_class, (t_method)command_kill, gensym("kill"),
+        A_GIMME, 0);
     class_addmethod(command_class, (t_method)command_send, gensym("send"),
         A_GIMME, 0);
     logpost(NULL, 2, "[%s]: version %s", CLASSNAME, LIBVERSION);
