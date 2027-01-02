@@ -573,7 +573,6 @@ static void *command_new(t_symbol *s, int argc, t_atom *argv)
 
     // check for -b flag (binary output)
     // and for -s flag (synchron mode)
-    // snippet from Pd's x_net.c
     x->x_bin = 0;
     x->x_sync = 0;
     for (int i = 0; i < argc; i++) {
