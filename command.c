@@ -576,29 +576,26 @@ static void *command_new(t_symbol *s, int argc, t_atom *argv)
     // snippet from Pd's x_net.c
     x->x_bin = 0;
     x->x_sync = 0;
-    if (argc && argv->a_type == A_FLOAT)
-        argc = 0;
-    while (argc && argv->a_type == A_SYMBOL &&
-        *argv->a_w.w_symbol->s_name == '-')
-    {
-        if (!strcmp(argv->a_w.w_symbol->s_name, "-b"))
-        {
-            x->x_bin = 1;
-        } else if (!strcmp(argv->a_w.w_symbol->s_name, "-s"))
-        {
-            x->x_sync = 1;
+    for (int i = 0; i < argc; i++) {
+        if (argv[i].a_type == A_FLOAT)
+            continue;
+        if (argv[i].a_type == A_SYMBOL &&
+            *argv[i].a_w.w_symbol->s_name == '-') {
+            if (!strcmp(argv[i].a_w.w_symbol->s_name, "-b"))
+                x->x_bin = 1;
+            else if (!strcmp(argv[i].a_w.w_symbol->s_name, "-s"))
+                x->x_sync = 1;
+            else {
+                pd_error(x, "[%s]: unknown flag", CLASSNAME);
+                postatom(1, argv + i);
+                endpost();
+            }
+        } else {
+            pd_error(x, "[%s]: extra arguments ignored", CLASSNAME);
+            postatom(argc - 1, argv + i);
+            endpost();
+            break;
         }
-        else
-        {
-            pd_error(x, "[%s]: unknown flag", CLASSNAME);
-            postatom(argc, argv); endpost();
-        }
-        argc--; argv++;
-    }
-    if (argc)
-    {
-        pd_error(x, "[%s]: extra arguments ignored", CLASSNAME);
-        postatom(argc, argv); endpost();
     }
     return (x);
 }
